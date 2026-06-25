@@ -4,6 +4,7 @@ import pandas as pd
 from typing import Dict, Any, List
 from ml_models.pipeline import FeaturePipeline
 from core.resilience import circuit_breaker
+from core.cache import cache_response
 
 router = APIRouter()
 
@@ -77,6 +78,7 @@ def dashboard_fallback_generator(ticker: str, period: str = "1y") -> Dict[str, A
 
 @router.get("/stock/{ticker}")
 @circuit_breaker(registry_key="yfinance_dashboard", fallback_func=dashboard_fallback_generator)
+@cache_response(ttl=120, key_prefix="dashboard")
 def get_stock_dashboard(
     ticker: str,
     period: str = Query("1y", regex="^(1mo|3mo|6mo|1y|2y|5y)$")
@@ -89,7 +91,7 @@ def get_stock_dashboard(
         symbol = ticker.upper()
         try:
             stock = yf.Ticker(symbol)
-            df = stock.history(period=period, timeout=2.0)
+            df = stock.history(period=period, timeout=0.5)
         except Exception:
             df = pd.DataFrame()
         

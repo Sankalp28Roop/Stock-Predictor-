@@ -50,8 +50,25 @@ export function StickyFooterTracker() {
     window.dispatchEvent(new Event("sticky-footer-hidden"));
   };
 
-  if (!mounted || isHidden) {
+  if (!mounted) {
     return null;
+  }
+
+  if (isHidden) {
+    return (
+      <button
+        onClick={() => {
+          setIsHidden(false);
+          localStorage.removeItem("is_footer_hidden");
+        }}
+        className="fixed bottom-4 right-4 z-[999] flex items-center gap-2 px-3.5 py-2 bg-[#1A1B1E] border border-[#2E2F33] hover:border-[#00E599] rounded-full text-xs font-mono font-semibold text-[#00E599] shadow-[0_4px_15px_rgba(0,0,0,0.5)] transition-all duration-300 hover:scale-105 active:scale-95 group cursor-pointer"
+        title="Show Market Tracker"
+        type="button"
+      >
+        <ChevronUp className="h-4 w-4 text-[#00E599] group-hover:-translate-y-0.5 transition-transform duration-300" />
+        <span>Show Market Tracker</span>
+      </button>
+    );
   }
 
   const trendingAssets = [

@@ -3,6 +3,7 @@ import yfinance as yf
 import numpy as np
 import pandas as pd
 from typing import Dict, Any, List
+from core.cache import cache_response
 
 router = APIRouter()
 
@@ -16,6 +17,7 @@ MOCK_HOLDINGS = {
 }
 
 @router.get("/risk")
+@cache_response(ttl=120, key_prefix="portfolio")
 def get_portfolio_risk_metrics() -> Dict[str, Any]:
     """
     Computes professional-grade real-time portfolio metrics:
@@ -41,12 +43,21 @@ def get_portfolio_risk_metrics() -> Dict[str, Any]:
         }
 
     try:
-        # 1. Fetch SPY baseline data for beta calculation
-        try:
-            spy = yf.Ticker("SPY")
-            spy_hist = spy.history(period="6mo", timeout=2.0)
-        except Exception:
-            spy_hist = pd.DataFrame()
+        from concurrent.futures import ThreadPoolExecutor
+        
+        tickers_to_fetch = ["SPY"] + list(MOCK_HOLDINGS.keys())
+        
+        def fetch_ticker_data(t):
+            try:
+                stock = yf.Ticker(t)
+                return t, stock.history(period="6mo", timeout=0.5)
+            except Exception:
+                return t, pd.DataFrame()
+                
+        with ThreadPoolExecutor(max_workers=len(tickers_to_fetch)) as executor:
+            fetched_data = dict(executor.map(fetch_ticker_data, tickers_to_fetch))
+            
+        spy_hist = fetched_data.get("SPY", pd.DataFrame())
         
         if spy_hist.empty:
             import datetime
@@ -68,13 +79,10 @@ def get_portfolio_risk_metrics() -> Dict[str, Any]:
         total_cost = 0.0
         
         daily_returns_dict = {}
+        current_prices = {}
         
         for ticker, data in MOCK_HOLDINGS.items():
-            try:
-                stock = yf.Ticker(ticker)
-                hist = stock.history(period="6mo", timeout=2.0)
-            except Exception:
-                hist = pd.DataFrame()
+            hist = fetched_data.get(ticker, pd.DataFrame())
             if hist.empty:
                 import datetime
                 prices = {"AAPL": 178.50, "TSLA": 179.20, "NVDA": 485.00, "MSFT": 402.50}
@@ -91,6 +99,7 @@ def get_portfolio_risk_metrics() -> Dict[str, Any]:
                 hist = pd.DataFrame({"Close": price_series}, index=pd.to_datetime(bus_dates))
                 
             current_price = float(hist["Close"].iloc[-1])
+            current_prices[ticker] = current_price
             shares = data["shares"]
             cost = shares * data["buy_price"]
             value = shares * current_price
@@ -118,7 +127,7 @@ def get_portfolio_risk_metrics() -> Dict[str, Any]:
         
         weights = []
         for ticker in returns_df.columns:
-            weight = (MOCK_HOLDINGS[ticker]["shares"] * MOCK_HOLDINGS[ticker]["current_price"]) / total_value
+            weight = (MOCK_HOLDINGS[ticker]["shares"] * current_prices[ticker]) / total_value
             weights.append(weight)
             
         weights = np.array(weights)

@@ -3,6 +3,7 @@ import yfinance as yf
 import pandas as pd
 import numpy as np
 from typing import Dict, Any, List
+from core.cache import cache_response
 
 router = APIRouter()
 
@@ -23,7 +24,7 @@ class DVMScoringEngine:
         """
         try:
             stock = yf.Ticker(self.ticker)
-            hist = stock.history(period="1y", timeout=2.0)
+            hist = stock.history(period="1y", timeout=0.5)
         except Exception:
             hist = pd.DataFrame()
         
@@ -183,10 +184,10 @@ class DVMScoringEngine:
                 "momentum": momentum_score
             },
             "metrics": {
-                "pe_ratio": round(pe_ratio, 2),
-                "pb_ratio": round(pb_ratio, 2),
-                "debt_to_equity": round(debt_to_equity, 3),
-                "revenue_growth_pct": round(rev_growth * 100, 2)
+                "pe_ratio": round(metrics["pe_ratio"], 2),
+                "pb_ratio": round(metrics["pb_ratio"], 2),
+                "debt_to_equity": round(metrics["debt_to_equity"], 3),
+                "revenue_growth_pct": round(metrics["rev_growth"] * 100, 2)
             },
             "swot": {
                 "strengths": strengths,
@@ -197,6 +198,7 @@ class DVMScoringEngine:
         }
 
 @router.get("/stocks/{ticker}/dvm")
+@cache_response(ttl=120, key_prefix="dvm")
 def get_dvm_financial_analytics(ticker: str) -> Dict[str, Any]:
     """
     Endpoint providing Durability, Valuation, Momentum scores and SWOT briefings.

@@ -3,10 +3,12 @@ import yfinance as yf
 import pandas as pd
 import numpy as np
 from typing import Dict, Any, List
+from core.cache import cache_response
 
 router = APIRouter()
 
 @router.get("/run")
+@cache_response(ttl=120, key_prefix="backtest")
 def run_vector_backtest(
     ticker: str,
     strategy: str = Query("SMA Crossover", regex="^(SMA Crossover|RSI Crossover)$"),
@@ -22,7 +24,7 @@ def run_vector_backtest(
         symbol = ticker.upper()
         try:
             stock = yf.Ticker(symbol)
-            df = stock.history(period="1y", timeout=2.0)
+            df = stock.history(period="1y", timeout=0.5)
         except Exception:
             df = pd.DataFrame()
         

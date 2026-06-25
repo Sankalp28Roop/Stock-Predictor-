@@ -1,5 +1,7 @@
 # NEON CAPITAL // Advanced Quantitative & Risk Terminal
 
+![Neon Capital Workstation Dashboard](dashboard.png)
+
 An institutional-grade, real-time multi-asset AI forecasting, factor attribution, and risk telemetry platform built with a high-fidelity cybernetic visual aesthetic.
 
 ---
